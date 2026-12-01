@@ -32,6 +32,14 @@ Copy `.env.example` to `.env.local` and set the public site URL. It is used for 
 NEXT_PUBLIC_SITE_URL=https://luxepoint.vn
 ```
 
+## Deployment
+
+See **[DEPLOY.md](DEPLOY.md)** (Vietnamese) for hosting on AWS EC2 with Nginx, HTTPS and automatic deploys from GitHub Actions:
+
+- `.github/workflows/deploy.yml` — lint, type-check and build on every push and pull request; deploys `main` to EC2 over SSH once the `DEPLOY_ENABLED` variable and EC2 secrets are set
+- `deploy/deploy.sh` — server-side deploy: fetch, install, build, restart, health check
+- `deploy/luxepoint.service`, `deploy/nginx/luxepoint.conf` — systemd service and Nginx reverse proxy
+
 ## SEO
 
 - Per-page `title`, `description`, canonical URL, Open Graph and Twitter cards (`src/lib/seo.ts`)

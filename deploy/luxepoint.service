@@ -1,0 +1,20 @@
+# systemd service for the LuxePoint Lifestyle website.
+# Install: sudo cp deploy/luxepoint.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now luxepoint
+
+[Unit]
+Description=LuxePoint Lifestyle website (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/var/www/luxepoint
+Environment=NODE_ENV=production
+# Listen on localhost only; Nginx is the public entry point.
+ExecStart=/var/www/luxepoint/node_modules/.bin/next start -p 3000 -H 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
