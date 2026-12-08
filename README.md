@@ -34,9 +34,22 @@ NEXT_PUBLIC_SITE_URL=https://luxepoint.vn
 
 ## Deployment
 
-See **[DEPLOY.md](DEPLOY.md)** (Vietnamese) for hosting on AWS EC2 with Nginx, HTTPS and automatic deploys from GitHub Actions:
+Two build targets — see **[DEPLOY.md](DEPLOY.md)** (Vietnamese) for step-by-step guides:
 
-- `.github/workflows/deploy.yml` — lint, type-check and build on every push and pull request; deploys `main` to EC2 over SSH once the `DEPLOY_ENABLED` variable and EC2 secrets are set
+| Target | Build | Output |
+| --- | --- | --- |
+| **Cloudflare** (static, recommended) | `npm run build:static` (`STATIC_EXPORT=1`) | `out/` served by Cloudflare Workers static assets |
+| **AWS EC2** (Node.js server) | `npm run build` | `.next/`, run with `next start` behind Nginx |
+
+Cloudflare:
+
+- `wrangler.jsonc` — serves `out/` with `/about` → `about.html` and a 404 page; `npm run preview:cloudflare` / `npm run deploy:cloudflare`
+- `public/_headers` — security headers and long-term caching for hashed assets
+- Automatic deploys via Cloudflare Workers Builds connected to GitHub (build `npm run build:static`, deploy `npx wrangler deploy`)
+
+AWS EC2:
+
+- `.github/workflows/deploy.yml` — lint, type-check and both builds on every push and pull request; deploys `main` to EC2 over SSH once the `DEPLOY_ENABLED` variable and EC2 secrets are set
 - `deploy/deploy.sh` — server-side deploy: fetch, install, build, restart, health check
 - `deploy/luxepoint.service`, `deploy/nginx/luxepoint.conf` — systemd service and Nginx reverse proxy
 

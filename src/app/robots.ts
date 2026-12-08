@@ -8,3 +8,6 @@ export default function robots(): MetadataRoute.Robots {
     host: SITE_URL,
   };
 }
+
+// Required for the static export (Cloudflare); harmless for the Node.js build.
+export const dynamic = "force-static";

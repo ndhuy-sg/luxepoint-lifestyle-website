@@ -1,4 +1,5 @@
-# CI on every push and pull request; deploys `main` to EC2 over SSH.
+# CI on every push and pull request (both build targets); deploys `main` to EC2 over SSH.
+# Cloudflare deploys itself through Workers Builds and does not use this workflow (see DEPLOY.md).
 #
 # Deployment is off until the repository variable DEPLOY_ENABLED is set to "true"
 # and these secrets exist (Settings → Secrets and variables → Actions):
@@ -40,8 +41,13 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Build
+      - name: Build (Node.js server, EC2)
         run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://luxepoint.vn' }}
+
+      - name: Build (static export, Cloudflare)
+        run: npm run build:static
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://luxepoint.vn' }}
 

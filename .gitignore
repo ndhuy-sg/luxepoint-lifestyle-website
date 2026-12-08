@@ -161,3 +161,7 @@ next-env.d.ts
 .vercel
 .DS_Store
 *.pem
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars*

@@ -1,0 +1,14 @@
+// Cloudflare Workers config: serves the static export in ./out (built by `npm run build:static`).
+// Deploy: `npm run deploy:cloudflare`, or Cloudflare Workers Builds connected to GitHub (see DEPLOY.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "luxepoint-lifestyle-website",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    // /about serves about.html; /about/ redirects to /about.
+    "html_handling": "auto-trailing-slash",
+    // Unknown URLs get out/404.html with HTTP 404.
+    "not_found_handling": "404-page"
+  }
+}

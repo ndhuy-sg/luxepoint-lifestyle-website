@@ -13,3 +13,6 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }],
   };
 }
+
+// Required for the static export (Cloudflare); harmless for the Node.js build.
+export const dynamic = "force-static";

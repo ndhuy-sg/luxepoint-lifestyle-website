@@ -20,3 +20,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: r.priority,
   }));
 }
+
+// Required for the static export (Cloudflare); harmless for the Node.js build.
+export const dynamic = "force-static";

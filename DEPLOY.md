@@ -1,6 +1,22 @@
-# Deploy website lên AWS EC2
+# Deploy website
 
-Hướng dẫn chạy website LuxePoint Lifestyle trên một máy chủ EC2 (Ubuntu 24.04), có HTTPS miễn phí và tự động deploy mỗi khi đẩy code lên nhánh `main`.
+Website hỗ trợ hai cách chạy. Chọn **một** trong hai:
+
+| | **Cloudflare** ([Phần C](#phần-c--deploy-lên-cloudflare)) | **AWS EC2** ([Phần A](#phần-a--dựng-server-làm-một-lần), [B](#phần-b--tự-động-deploy-bằng-github-actions)) |
+| --- | --- | --- |
+| Cách chạy | HTML tĩnh trên CDN toàn cầu của Cloudflare | Máy chủ Node.js (`next start`) sau Nginx |
+| Lệnh build | `npm run build:static` → thư mục `out/` | `npm run build` → thư mục `.next/` |
+| Chi phí, bảo trì | Gói miễn phí, không có server phải quản lý | Trả tiền EC2, tự cập nhật hệ điều hành, gia hạn SSL (tự động) |
+| Tối ưu ảnh `next/image` | Không (ảnh phục vụ nguyên bản; ảnh hiện tại đều nhỏ) | Có |
+| Phù hợp khi | Website giới thiệu như hiện tại — **khuyên dùng** | Sau này cần chạy code phía server (API, form gửi về server…) |
+
+Cả hai bản build đều được GitHub Actions kiểm tra ở mọi lần push.
+
+---
+
+# Deploy lên AWS EC2
+
+Chạy website trên một máy chủ EC2 (Ubuntu 24.04), có HTTPS miễn phí và tự động deploy mỗi khi đẩy code lên nhánh `main`.
 
 ```
 Trình duyệt ──HTTPS──▶ Nginx (cổng 80/443) ──▶ Next.js (127.0.0.1:3000, systemd)
@@ -215,7 +231,7 @@ Nếu muốn khoá chặt cổng 22 chỉ cho IP của bạn, có thể chuyển
 
 ---
 
-## Vận hành
+## Vận hành (EC2)
 
 **Deploy thủ công** (trên server):
 
@@ -237,3 +253,77 @@ sudo tail -f /var/log/nginx/error.log    # Nginx
 **Quay lại phiên bản trước:** trên GitHub, *revert* commit lỗi rồi đẩy lên `main` — GitHub Actions sẽ deploy lại bản cũ.
 
 **Sau khi website chạy:** vào Google Search Console, gửi `https://luxepoint.vn/sitemap.xml`.
+
+---
+
+# Phần C — Deploy lên Cloudflare
+
+Website được xuất thành HTML tĩnh (`npm run build:static` → thư mục `out/`) và Cloudflare Workers phục vụ thư mục đó từ mạng CDN toàn cầu. Không có server cần quản lý.
+
+```
+GitHub (push main) ──▶ Cloudflare Workers Builds: npm run build:static ──▶ wrangler deploy ──▶ CDN Cloudflare
+```
+
+Các file liên quan:
+
+| File | Vai trò |
+| --- | --- |
+| `next.config.ts` | Khi có `STATIC_EXPORT=1` thì xuất HTML tĩnh (`output: "export"`, ảnh không qua bộ tối ưu) |
+| `wrangler.jsonc` | Cấu hình Cloudflare: phục vụ thư mục `out/`, `/about` → `about.html`, URL lạ → trang 404 |
+| `public/_headers` | Header bảo mật và cache 1 năm cho file JS/CSS có mã hash trong tên |
+
+## 1. Xem trước trên máy (tuỳ chọn)
+
+```bash
+npm ci
+npm run preview:cloudflare     # build tĩnh rồi chạy bằng runtime Cloudflare tại http://localhost:8787
+```
+
+## 2. Kết nối GitHub với Cloudflare (tự deploy mỗi lần push)
+
+1. Đăng ký / đăng nhập https://dash.cloudflare.com.
+2. **Workers & Pages → Create → Import a repository** → kết nối GitHub → chọn `luxepoint-lifestyle-website`.
+3. Cấu hình:
+
+   | Mục | Giá trị |
+   | --- | --- |
+   | Project name | `luxepoint-lifestyle-website` (phải trùng `name` trong `wrangler.jsonc`) |
+   | Production branch | `main` |
+   | Build command | `npm run build:static` |
+   | Deploy command | `npx wrangler deploy` |
+
+4. **Build variables** (Settings → Build → Variables and secrets):
+
+   | Tên | Giá trị |
+   | --- | --- |
+   | `NEXT_PUBLIC_SITE_URL` | `https://luxepoint.vn` |
+
+   Biến này phải có ở bước **build** (không phải biến runtime): nó được ghi vào canonical URL, sitemap, robots và thẻ chia sẻ.
+
+5. Bấm **Deploy**. Sau 1–2 phút có địa chỉ dạng `luxepoint-lifestyle-website.<tài-khoản>.workers.dev`.
+
+Từ đó, mỗi lần đẩy code lên `main`, Cloudflare tự build và cập nhật; nhánh khác có bản xem trước riêng.
+
+## 3. Gắn tên miền `luxepoint.vn`
+
+1. Đưa tên miền vào Cloudflare: **Add a domain** → nhập `luxepoint.vn` → chọn gói Free → Cloudflare quét các bản ghi DNS hiện có.
+2. ⚠️ **Kiểm tra kỹ các bản ghi MX** (và TXT như SPF/DKIM) đã được chép đủ, nếu không email `info@luxepoint.vn` sẽ ngừng nhận thư.
+3. Tại nơi mua tên miền, đổi **nameserver** sang 2 nameserver Cloudflare cung cấp. Chờ đến khi Cloudflare báo **Active**.
+4. Trong Worker: **Settings → Domains & Routes → Add → Custom domain** → `luxepoint.vn`. Làm tương tự cho `www.luxepoint.vn` nếu muốn.
+5. Để `www` chuyển về tên miền chính (tốt cho SEO): **Rules → Redirect Rules → Create** → mẫu *Redirect from WWW to root* (mã 301).
+
+HTTPS được Cloudflare cấp tự động.
+
+## 4. Deploy thủ công từ máy (không qua GitHub)
+
+```bash
+npx wrangler login              # đăng nhập Cloudflare một lần
+NEXT_PUBLIC_SITE_URL=https://luxepoint.vn npm run deploy:cloudflare
+```
+
+## 5. Sau khi website chạy
+
+- Google Search Console: gửi `https://luxepoint.vn/sitemap.xml`.
+- Muốn quay lại bản trước: **Workers & Pages → luxepoint-lifestyle-website → Deployments** → chọn bản cũ → **Rollback**.
+
+> Nếu sau này website cần chạy code phía server (API, form gửi về server, đăng nhập…), có thể chuyển sang adapter **OpenNext cho Cloudflare** (`@opennextjs/cloudflare`) để chạy Next.js đầy đủ trên Cloudflare Workers.
